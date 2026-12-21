@@ -31,7 +31,13 @@ class PerspectiveAccessor extends AbstractAccessor
             $configuration[$name]['elementTree'] = [];
             foreach ($child['children'] as $index => $element) {
                 if ($element['type'] == 'icon') {
-                    $configuration[$name] = array_merge($configuration[$name], $element['config']);
+                    $iconConfig = is_array($element['config'] ?? null) ? $element['config'] : [];
+                    foreach (['icon', 'iconCls'] as $iconKey) {
+                        if (array_key_exists($iconKey, $iconConfig)) {
+                            $this->assertValidIconValue($name, $iconKey, $iconConfig[$iconKey]);
+                            $configuration[$name][$iconKey] = $iconConfig[$iconKey];
+                        }
+                    }
                 } elseif ($element['type'] == 'elementTree') {
                     if (isset($element['children'])) {
                         foreach ($element['children'] as $sortIndex => $grandchild) {
@@ -92,6 +98,47 @@ class PerspectiveAccessor extends AbstractAccessor
         }
 
         return $configuration;
+    }
+
+    /**
+     * @throws \InvalidArgumentException
+     */
+    private function assertValidIconValue(string $perspective, string $key, mixed $value): void
+    {
+        if ($value === null || $value === '') {
+            return;
+        }
+
+        if (!is_string($value)) {
+            throw new \InvalidArgumentException(
+                sprintf('Invalid %s for perspective "%s": value must be a string.', $key, $perspective)
+            );
+        }
+
+        if ($key === 'iconCls') {
+            if (preg_match('/^[A-Za-z0-9_\- ]*$/', $value) !== 1) {
+                throw new \InvalidArgumentException(
+                    sprintf('Invalid iconCls for perspective "%s": only CSS class names are allowed.', $perspective)
+                );
+            }
+
+            return;
+        }
+
+        if (preg_match('/^[A-Za-z0-9\/_.\-:?=&%#~+]+$/', $value) !== 1) {
+            throw new \InvalidArgumentException(
+                sprintf('Invalid icon for perspective "%s": only a plain path or URL is allowed.', $perspective)
+            );
+        }
+
+        $normalized = strtolower(trim($value));
+        foreach (['javascript:', 'data:', 'vbscript:'] as $scheme) {
+            if (str_starts_with($normalized, $scheme)) {
+                throw new \InvalidArgumentException(
+                    sprintf('Invalid icon for perspective "%s": the URL scheme is not allowed.', $perspective)
+                );
+            }
+        }
     }
 
     public function getConfiguration(): array
