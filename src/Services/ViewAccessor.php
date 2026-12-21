@@ -138,7 +138,12 @@ class ViewAccessor extends AbstractAccessor
 
                 $columns = $join['columns'] ?? '';
                 if (is_array($columns)) {
-                    array_push($fragments, ...array_values($columns));
+                    foreach ($columns as $alias => $column) {
+                        if (is_string($alias) && preg_match(self::IDENTIFIER_PATTERN, $alias) !== 1) {
+                            throw new \InvalidArgumentException(self::INVALID_SQL_MESSAGE);
+                        }
+                        $fragments[] = $column;
+                    }
                 } else {
                     $fragments[] = $columns;
                 }
@@ -221,14 +226,14 @@ class ViewAccessor extends AbstractAccessor
                 continue;
             }
 
-            $storedView = $storedViews[$viewConfiguration['id'] ?? $key] ?? null;
+            if (isset($viewConfiguration['id']) && (string) $viewConfiguration['id'] !== (string) $key) {
+                throw new \InvalidArgumentException('Only administrators may change SQL settings of custom views');
+            }
+
+            $storedView = $storedViews[$key] ?? null;
 
             foreach (['where', 'having', 'joins'] as $field) {
                 $submitted = $this->normalizeSqlValue($viewConfiguration[$field] ?? null);
-                if ($submitted === null) {
-                    continue;
-                }
-
                 $stored = is_array($storedView) ? $this->normalizeSqlValue($storedView[$field] ?? null) : null;
                 if ($submitted !== $stored) {
                     throw new \InvalidArgumentException(
