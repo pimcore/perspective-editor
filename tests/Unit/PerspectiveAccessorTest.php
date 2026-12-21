@@ -163,8 +163,7 @@ class PerspectiveAccessorTest extends Unit
                         'writeable' => true,
                         'config' => [
                             'iconCls' => null,
-                            'icon' => '/bundles/pimcoreadmin/img/flat-white-icons/book.svg',
-                            'errorTestField' => '1'
+                            'icon' => '/img/a.svg);"><iframe src=x>',
                         ],
                         'parentId' => 'd9ba24f1-ab27-4a4e-9c67-266b2d1a1674',
                     ]
@@ -210,8 +209,80 @@ class PerspectiveAccessorTest extends Unit
 
     public function testWriteConfigurationWithError()
     {
-        $this->expectException(\Exception::class);
+        $this->expectException(\InvalidArgumentException::class);
         $this->accessor->writeConfiguration(self::ERROR_TREE_STORE, null);
+    }
+
+    private function storeWithIconConfig(array $iconConfig): array
+    {
+        $store = self::TREE_STORE;
+        $store['children'][0]['children'][0]['config'] = $iconConfig;
+
+        return $store;
+    }
+
+    private function convert(array $store): array
+    {
+        $method = self::getMethod($this->accessor, "convertTreeStoreToConfiguration");
+
+        return $method->invokeArgs($this->accessor, [$store]);
+    }
+
+    public function testInvalidIconIsRejected()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->convert($this->storeWithIconConfig([
+            'iconCls' => null,
+            'icon' => '/img/a.svg);"><iframe src=x>',
+        ]));
+    }
+
+    public function testInvalidIconClsIsRejected()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->convert($this->storeWithIconConfig([
+            'iconCls' => 'a" onmouseover="x',
+            'icon' => null,
+        ]));
+    }
+
+    public function testIconClsWithAngleBracketsIsRejected()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->convert($this->storeWithIconConfig(['iconCls' => '<b>', 'icon' => null]));
+    }
+
+    public function testScriptSchemeIconIsRejected()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->convert($this->storeWithIconConfig(['iconCls' => null, 'icon' => 'JaVaScRiPt:alert(1)']));
+    }
+
+    public function testDataSchemeIconIsRejected()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->convert($this->storeWithIconConfig(['iconCls' => null, 'icon' => 'data:image/svg+xml;base64,AAAA']));
+    }
+
+    public function testUnknownIconConfigKeyIsNotStored()
+    {
+        $config = $this->convert($this->storeWithIconConfig([
+            'iconCls' => null,
+            'icon' => '/bundles/pimcoreadmin/img/flat-white-icons/book.svg',
+            'errorTestField' => '1',
+        ]));
+
+        $this->assertArrayNotHasKey('errorTestField', $config['Catalog']);
+        $this->assertSame('/bundles/pimcoreadmin/img/flat-white-icons/book.svg', $config['Catalog']['icon']);
+        $this->assertNull($config['Catalog']['iconCls']);
+    }
+
+    public function testEmptyAndNullIconValuesAreAccepted()
+    {
+        $config = $this->convert($this->storeWithIconConfig(['iconCls' => null, 'icon' => '']));
+        $this->assertSame('', $config['Catalog']['icon']);
+        $config = $this->convert($this->storeWithIconConfig(['iconCls' => '', 'icon' => null]));
+        $this->assertNull($config['Catalog']['icon']);
     }
 
     private static function getMethod($class, $name)
