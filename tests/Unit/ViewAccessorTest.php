@@ -177,6 +177,24 @@ class ViewAccessorTest extends Unit
         $a->writeConfiguration($this->storeWith($sql), null);
     }
 
+    public static function nonAdminClearProvider(): array
+    {
+        return [
+            'where removed' => [[]],
+            'where emptied' => [['where' => '']],
+        ];
+    }
+
+    /**
+     * @dataProvider nonAdminClearProvider
+     */
+    public function testNonAdminCannotClearStoredSql(array $sql)
+    {
+        $a = $this->nonAdmin();
+        $this->expectException(\InvalidArgumentException::class);
+        $a->writeConfiguration($this->storeWith($sql), null);
+    }
+
     public function testNonAdminCanKeepSqlAndChangeName()
     {
         $a = $this->nonAdmin();
