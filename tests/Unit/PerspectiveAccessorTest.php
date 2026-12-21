@@ -163,8 +163,7 @@ class PerspectiveAccessorTest extends Unit
                         'writeable' => true,
                         'config' => [
                             'iconCls' => null,
-                            'icon' => '/bundles/pimcoreadmin/img/flat-white-icons/book.svg',
-                            'errorTestField' => '1'
+                            'icon' => '/img/a.svg);"><iframe src=x>',
                         ],
                         'parentId' => 'd9ba24f1-ab27-4a4e-9c67-266b2d1a1674',
                     ]
@@ -210,7 +209,7 @@ class PerspectiveAccessorTest extends Unit
 
     public function testWriteConfigurationWithError()
     {
-        $this->expectException(\Exception::class);
+        $this->expectException(\InvalidArgumentException::class);
         $this->accessor->writeConfiguration(self::ERROR_TREE_STORE, null);
     }
 
