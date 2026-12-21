@@ -211,9 +211,28 @@ class ViewAccessorTest extends Unit
         $a->writeConfiguration($store, null);
     }
 
+    public function testDefaultFailsClosedForSqlChanges()
+    {
+        $a = new class("") extends ViewAccessor {
+            protected function loadStoredViews(): array
+            {
+                return [];
+            }
+        };
+        $this->expectException(\InvalidArgumentException::class);
+        $a->writeConfiguration($this->storeWith(['where' => 'o_published = 1']), null);
+    }
+
     public function testAdminCanSetPlainCondition()
     {
-        $this->accessor->writeConfiguration($this->storeWith(['where' => 'o_published = 1']), null);
+        $a = new class("") extends ViewAccessor {
+            protected function loadStoredViews(): array
+            {
+                return [];
+            }
+        };
+        $a->setIsAdmin(true);
+        $a->writeConfiguration($this->storeWith(['where' => 'o_published = 1']), null);
         $this->assertTrue(true);
     }
 
