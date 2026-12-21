@@ -171,7 +171,7 @@ class ViewAccessor extends AbstractAccessor
         }
 
         // quoted literals are data, not SQL syntax: ignore them when looking for forbidden tokens
-        $sql = preg_replace(self::QUOTED_LITERAL_PATTERN, "''", (string) $sql);
+        $sql = preg_replace(self::QUOTED_LITERAL_PATTERN, ' 0 ', (string) $sql);
 
         if ($sql === null
             || preg_match('/[\'"]/', $sql) === 1 // unterminated literal
