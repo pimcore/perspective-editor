@@ -112,6 +112,7 @@ class ViewAccessorTest extends Unit
             'comment' => [['where' => 'o_published = 1 -- x']],
             'join condition' => [['joins' => [array_merge($j, ['condition' => 'UPDATE users SET admin=1'])]]],
             'join columns' => [['joins' => [array_merge($j, ['columns' => ['SLEEP(5)']])]]],
+            'join columns alias key' => [['joins' => [array_merge($j, ['columns' => ['a, (SELECT 1) AS x' => 'col']])]]],
             'join name' => [['joins' => [array_merge($j, ['name' => ['a b' => 'b']])]]],
         ];
     }
