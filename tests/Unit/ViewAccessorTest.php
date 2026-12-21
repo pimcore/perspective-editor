@@ -94,6 +94,101 @@ class ViewAccessorTest extends Unit
         $this->accessor->writeConfiguration(self::ERROR_TREE_STORE, null);
     }
 
+    private function verify(array $config): void
+    {
+        $m = self::getMethod($this->accessor, 'verifySql');
+        $m->invokeArgs($this->accessor, [[1 => $config]]);
+    }
+
+    public static function badSqlProvider(): array
+    {
+        $j = ['type' => 'left', 'name' => ['a' => 'b'], 'condition' => '1=1', 'columns' => []];
+
+        return [
+            'insert' => [['where' => "INSERT INTO users (name) VALUES ('x')"]],
+            'semicolon' => [['where' => 'o_published = 1; SELECT 1']],
+            'tab' => [['where' => "UPDATE\tusers"]],
+            'having replace' => [['having' => "REPLACE\nINTO x"]],
+            'comment' => [['where' => 'o_published = 1 -- x']],
+            'join condition' => [['joins' => [array_merge($j, ['condition' => 'UPDATE users SET admin=1'])]]],
+            'join columns' => [['joins' => [array_merge($j, ['columns' => ['SLEEP(5)']])]]],
+            'join name' => [['joins' => [array_merge($j, ['name' => ['a b' => 'b']])]]],
+        ];
+    }
+
+    /**
+     * @dataProvider badSqlProvider
+     */
+    public function testVerifySqlRejects(array $config)
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->verify($config);
+    }
+
+    public function testVerifySqlAcceptsPlainConditions()
+    {
+        $this->verify(['where' => 'o_published = 1', 'having' => "myField LIKE '%x%'"]);
+        $this->assertTrue(true);
+    }
+
+    private function storeWith(array $sql, string $name = 'Cars'): array
+    {
+        $store = self::TREE_STORE;
+        $store['children'][0]['config'] = array_merge($store['children'][0]['config'], $sql, ['name' => $name]);
+
+        return $store;
+    }
+
+    private function nonAdmin(): ViewAccessor
+    {
+        $a = new class("") extends ViewAccessor {
+            protected function loadStoredViews(): array
+            {
+                return [1 => ['id' => 1, 'name' => 'Cars', 'where' => 'o_published = 1']];
+            }
+        };
+        if (!method_exists($a, 'setIsAdmin')) {
+            $this->fail('ViewAccessor::setIsAdmin() missing');
+        }
+        $a->setIsAdmin(false);
+
+        return $a;
+    }
+
+    public static function nonAdminBadProvider(): array
+    {
+        $j = ['type' => 'left', 'name' => ['a' => 'b'], 'condition' => '1=1', 'columns' => []];
+
+        return [
+            'changed where' => [['where' => 'o_published = 0']],
+            'new having' => [['where' => 'o_published = 1', 'having' => 'x = 1']],
+            'new joins' => [['where' => 'o_published = 1', 'joins' => [$j]]],
+        ];
+    }
+
+    /**
+     * @dataProvider nonAdminBadProvider
+     */
+    public function testNonAdminCannotChangeSql(array $sql)
+    {
+        $a = $this->nonAdmin();
+        $this->expectException(\InvalidArgumentException::class);
+        $a->writeConfiguration($this->storeWith($sql), null);
+    }
+
+    public function testNonAdminCanKeepSqlAndChangeName()
+    {
+        $a = $this->nonAdmin();
+        $a->writeConfiguration($this->storeWith(['where' => 'o_published = 1'], 'Renamed'), null);
+        $this->assertTrue(true);
+    }
+
+    public function testAdminCanSetPlainCondition()
+    {
+        $this->accessor->writeConfiguration($this->storeWith(['where' => 'o_published = 1']), null);
+        $this->assertTrue(true);
+    }
+
     private static function getMethod($class, $name)
     {
         $class = new \ReflectionClass($class);
