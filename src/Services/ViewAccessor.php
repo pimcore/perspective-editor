@@ -23,9 +23,11 @@ class ViewAccessor extends AbstractAccessor
     private const FORBIDDEN_KEYWORD_PATTERN = '/\b(ALTER|CREATE|DROP|RENAME|TRUNCATE|UPDATE|DELETE|SET|INSERT|REPLACE'
         . '|GRANT|LOAD_FILE|OUTFILE|DUMPFILE|SLEEP|BENCHMARK)\b/i';
 
+    private const QUOTED_LITERAL_PATTERN = '/\'(?:[^\'\\\\]|\\\\.|\'\')*\'|"(?:[^"\\\\]|\\\\.|"")*"/s';
+
     protected $filename = 'customviews.php';
 
-    private bool $isAdmin = true;
+    private bool $isAdmin = false;
 
     /**
      * @return array
@@ -91,7 +93,7 @@ class ViewAccessor extends AbstractAccessor
     }
 
     /**
-     * Tells the accessor whether the current user is an administrator. Only administrators may set or
+     * Tells the accessor whether the current user is an administrator (default: false, restricted). Only administrators may set or
      * change the SQL fragments (where, having, joins) of custom views.
      */
     public function setIsAdmin(bool $isAdmin): void
@@ -168,9 +170,12 @@ class ViewAccessor extends AbstractAccessor
             throw new \InvalidArgumentException(self::INVALID_SQL_MESSAGE);
         }
 
-        $sql = (string) $sql;
+        // quoted literals are data, not SQL syntax: ignore them when looking for forbidden tokens
+        $sql = preg_replace(self::QUOTED_LITERAL_PATTERN, "''", (string) $sql);
 
-        if (preg_match(self::FORBIDDEN_TOKEN_PATTERN, $sql) === 1
+        if ($sql === null
+            || preg_match('/[\'"]/', $sql) === 1 // unterminated literal
+            || preg_match(self::FORBIDDEN_TOKEN_PATTERN, $sql) === 1
             || preg_match(self::FORBIDDEN_KEYWORD_PATTERN, $sql) === 1
         ) {
             throw new \InvalidArgumentException(self::INVALID_SQL_MESSAGE);
