@@ -132,6 +132,24 @@ class ViewAccessorTest extends Unit
         $this->assertTrue(true);
     }
 
+    public function testVerifySqlAcceptsTokensInsideQuotedLiterals()
+    {
+        $this->verify(['where' => "sku = 'A#1'", 'having' => "status = 'UPDATE' OR note = 'a -- b'"]);
+        $this->assertTrue(true);
+    }
+
+    public function testVerifySqlStillRejectsPayloadAfterQuotedLiteral()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->verify(['where' => "sku = 'A#1' OR 1=1; DROP TABLE users"]);
+    }
+
+    public function testVerifySqlRejectsCommentAfterQuotedLiteral()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->verify(['where' => "sku = 'A' -- 'b'"]);
+    }
+
     private function storeWith(array $sql, string $name = 'Cars'): array
     {
         $store = self::TREE_STORE;
