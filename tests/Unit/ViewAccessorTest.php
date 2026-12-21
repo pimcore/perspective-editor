@@ -184,6 +184,15 @@ class ViewAccessorTest extends Unit
         $this->assertTrue(true);
     }
 
+    public function testNonAdminCannotPairKeyWithAnotherViewsId()
+    {
+        $a = $this->nonAdmin();
+        $store = $this->storeWith(['where' => 'o_published = 1']);
+        $store['children'][0]['id'] = 2;
+        $this->expectException(\InvalidArgumentException::class);
+        $a->writeConfiguration($store, null);
+    }
+
     public function testAdminCanSetPlainCondition()
     {
         $this->accessor->writeConfiguration($this->storeWith(['where' => 'o_published = 1']), null);
